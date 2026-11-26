@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waven - Libreria Musicale</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- SIDEBAR SINISTRA: STATI GRANDI + PROFILO + TEMA -->
+        <aside class="sidebar">
+            <div class="brand">
+                <h1>Waven</h1>
+                <p>La tua libreria musicale</p>
+            </div>
+
+            <div class="sidebar-states">
+                <a href="{{ url_for('index', stato='Da iniziare') }}" class="card sidebar-state-card kpi-red">
+                    <span>Da iniziare</span>
+                    <strong>{{ stats["Da iniziare"] }}</strong>
+                </a>
+                <a href="{{ url_for('index', stato='In lavorazione') }}" class="card sidebar-state-card kpi-yellow">
+                    <span>In lavorazione</span>
+                    <strong>{{ stats["In lavorazione"] }}</strong>
+                </a>
+                <a href="{{ url_for('index', stato='Mixing') }}" class="card sidebar-state-card kpi-blue">
+                    <span>Mixing</span>
+                    <strong>{{ stats["Mixing"] }}</strong>
+                </a>
+                <a href="{{ url_for('index', stato='Completata') }}" class="card sidebar-state-card kpi-green">
+                    <span>Completata</span>
+                    <strong>{{ stats["Completata"] }}</strong>
+                </a>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="profile-box">
+                    <div class="profile-avatar">{{ utente.nome[0] }}</div>
+                    <div class="profile-info">
+                        <strong>{{ utente.nome }}</strong>
+                        <span>Utente: {{ utente.nome.lower() }}</span>
+                    </div>
+                </div>
+                <button type="button" id="theme-toggle" class="theme-btn">
+                    <span class="theme-dot"></span> Chiaro / Scuro
+                </button>
+            </div>
+        </aside>
+
+        <!-- CONTENUTO PRINCIPALE -->
+        <main class="main-content">
+            <!-- HEADER -->
+            <header class="card header-card">
+                <div>
+                    <h2>Ciao {{ utente.nome }}</h2>
+                    <p>Hai {{ stats.totale }} brani nella tua libreria</p>
+                </div>
+            </header>
+
+            <!-- BARRA DI RICERCA E FILTRI -->
+            <section id="barra-ricerca" class="card filter-card">
+                <form method="GET" action="{{ url_for('index') }}" class="filter-form">
+                    <div class="search-box">
+                        <span>🔍</span>
+                        <input type="text" name="titolo" placeholder="Cerca per titolo..." value="{{ filtri.titolo }}">
+                    </div>
+
+                    <select name="bpm" onchange="this.form.submit()">
+                        <option value="">BPM</option>
+                        {% for b in opzioni.bpm %}
+                            <option value="{{ b }}" {% if filtri.bpm == b|string %}selected{% endif %}>{{ b }} BPM</option>
+                        {% endfor %}
+                    </select>
+
+                    <select name="chiave" onchange="this.form.submit()">
+                        <option value="">Tonalità</option>
+                        {% for c in opzioni.chiavi %}
+                            <option value="{{ c }}" {% if filtri.chiave == c %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <select name="genere" onchange="this.form.submit()">
+                        <option value="">Genere</option>
+                        {% for g in opzioni.generi %}
+                            <option value="{{ g }}" {% if filtri.genere == g %}selected{% endif %}>{{ g }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <select name="stato" onchange="this.form.submit()">
+                        <option value="">Stato</option>
+                        {% for s in opzioni.stati %}
+                            <option value="{{ s }}" {% if filtri.stato == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <button type="submit" class="btn btn-yellow">Filtra</button>
+                    <a href="{{ url_for('index') }}" class="btn btn-light">Azzera</a>
+                </form>
+            </section>
+
+            <!-- AREA A DUE COLONNE: LIBRERIA + FORM -->
+            <div class="workspace-grid">
+                <!-- ELENCO CANZONI -->
+                <section class="card library-card">
+                    <h3>Libreria musicale</h3>
+
+                    <div class="table-header">
+                        <span>Titolo</span>
+                        <span>BPM</span>
+                        <span>Tonalità</span>
+                        <span>Genere</span>
+                        <span>Stato</span>
+                        <span>Azioni</span>
+                    </div>
+
+                    <div class="song-list">
+                        {% if canzoni %}
+                            {% for c in canzoni %}
+                                {% set badge_class = 'badge-yellow' %}
+                                {% if c.stato == 'Da iniziare' %}{% set badge_class = 'badge-red' %}{% endif %}
+                                {% if c.stato == 'Mixing' %}{% set badge_class = 'badge-blue' %}{% endif %}
+                                {% if c.stato == 'Completata' %}{% set badge_class = 'badge-green' %}{% endif %}
+
+                                <div class="song-row">
+                                    <div class="song-title">
+                                        <span class="status-dot {{ badge_class }}"></span>
+                                        <strong>{{ c.titolo }}</strong>
+                                    </div>
+                                    <span>{{ c.bpm }}</span>
+                                    <span>{{ c.chiave }}</span>
+                                    <span>{{ c.genere }}</span>
+                                    <div>
+                                        <span class="status-pill {{ badge_class }}">{{ c.stato }}</span>
+                                    </div>
+                                    <div class="row-actions">
+                                        <button type="button" class="btn-mini btn-mod"
+                                            onclick="caricaModifica('{{ c.canzone_id }}', '{{ c.titolo }}', '{{ c.bpm }}', '{{ c.chiave }}', '{{ c.genere }}', '{{ c.stato }}')">
+                                            Mod
+                                        </button>
+                                        <form method="POST" action="{{ url_for('elimina_canzone', canzone_id=c.canzone_id) }}" class="inline-form" onsubmit="return confirm('Eliminare questo brano?');">
+                                            <button type="submit" class="btn-mini btn-del">Del</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="empty-msg">Nessuna canzone salvata al momento. Aggiungi il tuo primo brano dal form a destra.</p>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- COLONNA DESTRA: FORM AGGIUNGI / MODIFICA + AVANZAMENTO -->
+                <aside class="right-column">
+                    <section id="form-canzone" class="card form-card">
+                        {% if canzone_in_modifica %}
+                            <h3 id="form-title">Modifica canzone</h3>
+                            <form id="song-form" method="POST" action="{{ url_for('modifica_canzone', canzone_id=canzone_in_modifica.canzone_id) }}">
+                        {% else %}
+                            <h3 id="form-title">Nuova canzone</h3>
+                            <form id="song-form" method="POST" action="{{ url_for('aggiungi_canzone') }}">
+                        {% endif %}
+                                <label for="titolo">Titolo</label>
+                                <input type="text" id="titolo" name="titolo" required
+                                    placeholder="Es. Midnight Drive"
+                                    value="{{ canzone_in_modifica.titolo if canzone_in_modifica else '' }}">
+
+                                <label for="bpm">BPM</label>
+                                <input type="number" id="bpm" name="bpm" required min="40" max="250"
+                                    placeholder="Es. 128"
+                                    value="{{ canzone_in_modifica.bpm if canzone_in_modifica else '' }}">
+
+                                <label for="chiave">Tonalità</label>
+                                <input type="text" id="chiave" name="chiave" required
+                                    placeholder="Es. A min"
+                                    value="{{ canzone_in_modifica.chiave if canzone_in_modifica else '' }}">
+
+                                <label for="genere">Genere</label>
+                                <input type="text" id="genere" name="genere" required
+                                    placeholder="Es. Synthwave"
+                                    value="{{ canzone_in_modifica.genere if canzone_in_modifica else '' }}">
+
+                                <label>Stato</label>
+                                <div class="status-selector">
+                                    {% set stato_attivo = canzone_in_modifica.stato if canzone_in_modifica else 'In lavorazione' %}
+                                    {% for stato_opzione in opzioni.stati %}
+                                        <label class="radio-pill">
+                                            <input type="radio" name="stato" value="{{ stato_opzione }}"
+                                                {% if stato_attivo == stato_opzione %}checked{% endif %}>
+                                            <span>{{ stato_opzione }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+
+                                <button type="submit" id="submit-btn" class="btn btn-green full-width">
+                                    {{ "Aggiorna canzone" if canzone_in_modifica else "Salva canzone" }}
+                                </button>
+
+                                <button type="button" id="cancel-edit-btn"
+                                    class="btn btn-light full-width cancel-btn {% if not canzone_in_modifica %}is-hidden{% endif %}"
+                                    onclick="resetForm()">
+                                    Annulla modifica
+                                </button>
+                            </form>
+                    </section>
+
+                    <!-- CARD AVANZAMENTO -->
+                    <section class="card progress-card">
+                        <h3>Avanzamento libreria</h3>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" style="--percentuale: {{ stats.percentuale }}%;"></div>
+                        </div>
+                        <p>{{ stats.percentuale }}% completate</p>
+                    </section>
+                </aside>
+            </div>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
